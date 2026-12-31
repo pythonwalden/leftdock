@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
@@ -14,7 +14,7 @@ using System.Windows.Threading;
 using F = System.Windows.Forms;
 using D = System.Drawing;
 
-[assembly:System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.0.1.0")]
 class Entry
 {
     public string name, path, group;
@@ -81,9 +81,9 @@ class Dock : Window
         if (sample)
         {
             string dir = Environment.SystemDirectory;
-            foreach (var pair in new[] { "记事本|notepad", "计算器|calc", "字符映射表|charmap", "任务管理器|Taskmgr",
-                                         "系统信息|msinfo32", "控制面板|control", "命令提示符|cmd",
-                                         "资源监视器|resmon" })
+            foreach (var pair in new[] { "记事本|notepad", "计算器|calc", "字符映射表|charmap",
+                                         "任务管理器|Taskmgr", "系统信息|msinfo32", "控制面板|control",
+                                         "命令提示符|cmd", "资源监视器|resmon" })
             {
                 var a = pair.Split('|');
                 items.Add(new Entry(a[0], Path.Combine(dir, a[1] + ".exe"), 5,
@@ -202,6 +202,42 @@ class Dock : Window
                                HorizontalAlignment = HorizontalAlignment.Center,
                                TextTrimming = TextTrimming.CharacterEllipsis };
     }
+    Border Shortcut(string name, string target, string tint, string shape)
+    {
+        var content = new StackPanel { Orientation = Orientation.Horizontal,
+                                       HorizontalAlignment = HorizontalAlignment.Center,
+                                       VerticalAlignment = VerticalAlignment.Center };
+        var icon = new System.Windows.Shapes.Path { Data = Geometry.Parse(shape),
+                                                    Stroke = B(tint),
+                                                    StrokeThickness = 1.85,
+                                                    StrokeLineJoin = PenLineJoin.Round,
+                                                    StrokeStartLineCap = PenLineCap.Round,
+                                                    StrokeEndLineCap = PenLineCap.Round };
+        var canvas = new Canvas { Width = 24, Height = 24 };
+        canvas.Children.Add(icon);
+        content.Children.Add(
+            new Viewbox { Child = canvas, Width = 18, Height = 18, Margin = new Thickness(0, 0, 6, 0) });
+        var text = Label(name, 12, "E4E8EF");
+        content.Children.Add(text);
+        var button = Hit(content, () => Launch(target), "12" + tint);
+        button.Width = name == "桌面" ? 74 : 84;
+        button.Height = 34;
+        button.Margin = new Thickness(0, 0, 7, 0);
+        button.BorderThickness = new Thickness(1);
+        button.BorderBrush = B("21" + tint);
+        button.MouseEnter += delegate
+        {
+            button.Background = B("2D" + tint);
+            button.BorderBrush = B("70" + tint);
+            text.Foreground = Brushes.White;
+        };
+        button.MouseLeave += delegate
+        {
+            button.BorderBrush = B("21" + tint);
+            text.Foreground = B("E4E8EF");
+        };
+        return button;
+    }
     static Border Hit(UIElement child, Action action, string bg = "00000000")
     {
         var b = new Border { Background = B(bg), CornerRadius = new CornerRadius(7), Child = child,
@@ -293,18 +329,21 @@ class Dock : Window
             hint.Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
             Render();
         };
-        var foot = new DockPanel { Margin = new Thickness(8, 10, 17, 9) };
-        DockPanel.SetDock(foot, System.Windows.Controls.Dock.Bottom);
-        body.Children.Add(foot);
-        foreach (string n in new[] { "此电脑", "桌面", "回收站" })
-        {
-            var btn = Hit(Label(n, 12, "BCC3CD"), () => Launch(n == "桌面"     ? desktop
-                                                               : n == "此电脑" ? "shell:MyComputerFolder"
-                                                                               : "shell:RecycleBinFolder"));
-            btn.Width = 68;
-            btn.Height = 32;
-            foot.Children.Add(btn);
-        }
+        var foot = new DockPanel();
+        var strip = new Border { Child = foot, Margin = new Thickness(14, 5, 14, 10),
+                                 Padding = new Thickness(0, 10, 0, 0),
+                                 BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = B("1DFFFFFF") };
+        DockPanel.SetDock(strip, System.Windows.Controls.Dock.Bottom);
+        body.Children.Add(strip);
+        foot.Children.Add(
+            Shortcut("此电脑", "shell:MyComputerFolder", "91C6FF",
+                     "M4,4 H20 Q22,4 22,6 V16 Q22,18 20,18 H4 Q2,18 2,16 V6 Q2,4 4,4 Z M12,18 V21 M8,21 H16"));
+        foot.Children.Add(
+            Shortcut("桌面", desktop, "EACA8B",
+                     "M2,8 V6 Q2,4 4,4 H9 L12,7 H20 Q22,7 22,9 V18 Q22,20 20,20 H4 Q2,20 2,18 Z M2,10 H22"));
+        foot.Children.Add(Shortcut(
+            "回收站", "shell:RecycleBinFolder", "91D6BD",
+            "M3,6 H21 M9,6 V3 H15 V6 M5,6 L6,19 Q6,21 8,21 H16 Q18,21 18,19 L19,6 M10,10 V17 M14,10 V17"));
         count.HorizontalAlignment = HorizontalAlignment.Right;
         foot.Children.Add(count);
         nav.Margin = new Thickness(8, 0, 8, 0);
@@ -457,7 +496,7 @@ class Dock : Window
         }
         LayoutNav();
         var results = Results().ToList();
-        count.Text = results.Count + " 项  /  共 " + items.Count + " 项";
+        count.Text = results.Count + " / " + items.Count + " 项";
         if (results.Count == 0)
             list.Children.Add(Label("没有匹配的项目", 14, "929AA7"));
         foreach (var group in results.GroupBy(i => i.group))
